@@ -257,7 +257,7 @@
 
 ## 後続候補（この設計書の対象外）
 
-- 項目 1（中）: `rules/` の整理（`rules/hooks.md` のキット説明、`rules/agents.md` のカタログ、`rules/patterns.md` の Skeleton Projects）と TDD 手順の 3 重化解消。symlink で全プロジェクトに即反映されるので、残す範囲を利用者が決めてから
+- 項目 1 の残り: TDD 手順の重複（`claude-global/CLAUDE.md` と `tdd-workflow` skill）。plugin だけ入れた環境では skill しか読まれないので、2026-11-26 に利用者の判断で据え置いた
 - 項目 6（中）の残り: 本体 effort を下げるかの判断。statusline に effort とコスト（U10）が出るので、数セッション分を見てから決める
 - hook で塞げないもの（2026-11-09 の 2 回目のレビュー後、利用者の判断でレビューの往復を打ち切った。強制力は deny と sandbox が担う）: 実行時にしか決まらない値（変数・コマンドの出力・glob・`xargs` の入力。`bash -c "$(cat <<'EOF' ... EOF)"` も含む）、スクリプト経由の操作、実際のシェル（多くは zsh）が bash 3.2 と違って読む構文（zsh 固有の展開・`${~HOME}`・glob 修飾子、`$(...)` の中の `case` のパターン、計算式の中の `<<`、改行をまたいでシェルに渡すヒアドキュメント、`{ cd; }` のような複合コマンドの中の cd）、別の場所に書いた git ディレクトリの origin への push（`git -C <dir> push origin`、`--git-dir`）、`read` / `export` で組み立てる環境変数、`env -S` / `bash -c -x` の文字列、パラメータ展開の既定値（`${u:-/etc/passwd}`）、`ln -s .git g` のような別名経由の `.git` 書き込みと `.git/config.worktree`、`:` で区切った `..`（`docker -v ..:/h`）、git の proxy 設定、curl などによる一般的な外部送信。macOS ではパスの大文字小文字を区別しないため `/users` のような語も拒否される。`.git/hooks` を含む語（`grep -rn ".git/hooks" docs`）や `PATH=/opt/homebrew/bin:$PATH` も拒否される（安全側の誤検知）
 - idc-app と tamagohub-app の hook コピーの更新（利用者作業）
@@ -270,3 +270,4 @@
 - 2026-11-06: 第 2 段（U8〜U11）を追加。後続候補のうち hook の抜け道、`/goal` テンプレと事前確認（項目 6・7）、statusline のコスト（項目 9）、MCP の接続先確認（項目 3）を実装し、後続候補を残りだけにした
 - 2026-11-09: 第 2 段の 1 回目のレビュー（code-reviewer: Block、HIGH 2 件。security-reviewer: APPROVE WITH CHANGES、HIGH 7 件）を反映。hook を bash と同じ規則で語に分けるトークナイザと git オプションの許可リストで作り直し、branch / alias / include の設定、`.git/config` の書き換え、途中の symlink、`/dev/tcp` なども塞いだ。statusline のコストはロケールに依らない整数計算に、codex-flow の `/goal` 節に permission mode の注意を追加
 - 2026-11-09: 第 2 段の 2 回目のレビュー（code-reviewer: Block、HIGH 6 件。security-reviewer: BLOCK、HIGH 7 件）。`>&-`、`bash -c --`、入れ子のバッククォート、引用しない区切りのヒアドキュメント、ヒアストリングと `source`、`HOME` / `XDG_CONFIG_HOME` と `GIT_*` の差し替え、`.GIT/config` などの表記ゆれ、symlink のディレクトリ越しの新規ファイル、`rebase -x` / `submodule foreach` / `core.pager` に隠したコマンド、`send-pack` などのサブコマンドを塞ぎ、git のサブコマンド・設定キー・環境変数も許可リストにした。判定のクラッシュで素通しになる問題は、判定をサブシェルで動かして exit 2 にし、ブレース数とコマンド長に上限を付けた。直すたびにシェルの解釈のずれから新しい抜け道が出るため、利用者の判断でここでレビューの往復を打ち切り、残りは「後続候補」の「hook で塞げないもの」に記録した
+- 2026-11-26: 項目 1 の `rules/` 整理（範囲は利用者が選択）。`hooks.md` の hook 導入手順（README と重複）、`agents.md` の agent 一覧表（Agent ツールの一覧と重複）、`patterns.md` の Skeleton Projects を削り、`performance.md` の Deep Reasoning を `agents.md` の Multi-Perspective Analysis に統合した（217 → 174 行）。あわせて skill に残っていた `rules/patterns.md` への古い参照 2 件（Repository interface、`useDebounce`）を直した

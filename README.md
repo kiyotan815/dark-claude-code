@@ -201,6 +201,7 @@ Bash のコマンドは bash 3.2 の規則（引用符・エスケープ・`;` `
 - **レビューゲート**: 4 agent に `effort: high`、security-reviewer から Write / Edit を外した。code / security / spec-reviewer の所見に Verdict / Evidence / Missing evidence を、codex-auditor の受け入れ条件に Evidence / Missing evidence を付け、修正後は修正ファイルだけを再レビュー
 - **引き継ぎ**: Codex 委譲の途中状態を設計書の隣の progress ファイルに置き、`/dcc:codex-impl` で再開できるようにした。設計書は `docs/harness-hardening-spec.md`
 - **第 2 段**: opt-in hook を、bash 3.2 の規則でコマンドを語に分けるトークナイザと、git のサブコマンド・オプション・設定キー・環境変数の許可リストで作り直し、レビューで見つかった抜け道（引用符・行継続・`$'...'`・ブレース展開・`sh -c` / `$(...)` / バッククォート / ヒアドキュメントの中の push、branch / alias / include / pager の設定、`HOME` の差し替え、`.git/config` の書き換え、途中の symlink など）を塞いだ。`/dcc:codex-flow` に `/goal` の条件テンプレを追加。statusline のコストを context の token 数 × Sonnet 単価から Claude Code の集計値（`cost.total_cost_usd`）に替え、effort を表示
+- **rules の整理**: 毎セッション読み込まれる `rules/` から、README や Agent ツールの一覧と重なる説明（hook の導入手順、agent の一覧表）と手順（Skeleton Projects）を外し、Deep Reasoning を `agents.md` に統合（217 → 174 行）。TDD の手順は plugin だけの環境で skill が唯一の情報源になるため据え置き
 
 ### 2026-10 棚卸し・plugin 化
 
