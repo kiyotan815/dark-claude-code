@@ -48,7 +48,7 @@ git diff origin/main...HEAD
 
 ### 3. Push to Remote
 
-Pushing publishes the commits. Show the branch name and a summary of `git log origin/main..HEAD --oneline`, and get the user's confirmation before pushing.
+Pushing publishes the commits. Show the branch name and a summary of `git log origin/main..HEAD --oneline`, then push without waiting for confirmation. Ask first only when the stop list in the global `CLAUDE.md` (「自律的に進める範囲」) applies: the branch is the default or a production branch, the remote is owned by someone other than the user or their organization, the repo's instructions make pushes request-only, or the command that invoked this skill (such as `/dcc:vuln-fix`) requires confirmation.
 
 If not already pushed, push to remote (run with dangerouslyDisableSandbox: true):
 

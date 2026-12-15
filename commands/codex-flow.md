@@ -14,9 +14,9 @@ $ARGUMENTS で渡されたタスクを、設計 → 委譲実装 → 監査ま�
 4. **dcc:codex-delegate skill** で各ユニットを `codex exec` に委譲する（競合しなければ worktree 並列）
 5. 監査ループを回す — **dcc:codex-auditor agent** で監査（境界逸脱・受け入れ条件突合・テスト再実行・ユニット間整合）。FIX REQUIRED は auditor の再委譲プロンプトで再委譲、収束しなければ Claude が引き取る。監査結果（APPROVE / FIX REQUIRED）ごとに progress ファイルの Completed / Open issues / Next action を更新する
 6. 結果を報告する: 設計書パス / ユニットごとの結果（成功・再委譲回数・引き取り） / 監査所見 / 残課題。progress ファイルの Completed / Decisions / Open issues から作る
-7. **作業ブランチへの merge・commit はユーザーの確認を得てから行う** — 自動 commit はしない（worktree 委譲のユニット branch `codex/uN` 上の commit は監査 APPROVE 後に行ってよい）
+7. **作業ブランチへの merge・commit** — 全ユニットが監査 APPROVE なら、確認を待たずに merge・commit する。統合ブランチのフルテスト・tsc・lint が通ってから、グローバル `CLAUDE.md` の「完了の定義」どおり push と PR 作成へ進む。FIX REQUIRED のユニットや Open issues が残っている場合は、commit せずに報告して止まる（worktree 委譲のユニット branch `codex/uN` 上の commit は監査 APPROVE 後に行ってよい）
 
-人間のレビューポイントは2箇所: 設計書ゲート（手順3）と commit 前（手順7）。
+人間のレビューポイントは 2 箇所: 設計書ゲート（手順 3）と、手順 7 で作る PR。
 
 途中で止まったら、新しいセッションで `/dcc:codex-impl <progress ファイル>` を実行すれば Next action から再開できる。
 
@@ -30,6 +30,8 @@ $ARGUMENTS で渡されたタスクを、設計 → 委譲実装 → 監査ま�
 ```text
 /goal 設計書ゲートは承認済み。<設計書名>.progress.md の Completed に全ユニットがあり、各ユニットの dcc:codex-auditor の判定が APPROVE で、統合ブランチで <テストコマンド> が exit 0 になったことを、progress ファイルとテスト結果を出力して示す。Open issues は空か、残課題として明記されている。作業ブランチへの commit・merge はしない。または 12 ターンで止め、progress ファイルを更新して報告する
 ```
+
+この条件文は commit の手前で止める形にしてある。commit と PR 作成まで任せるなら、「作業ブランチへの commit・merge はしない。」を「Open issues が空なら、作業ブランチへ merge・commit し、PR を作成して URL を出力する。」に置き換える。
 
 使い分け:
 
