@@ -19,7 +19,7 @@ ln -sf <このリポジトリ>/bin/dcc ~/.local/bin/dcc   # PATH 上の任意の
 dcc link-host
 ```
 
-`link-host` は `~/.claude/CLAUDE.md` / `~/.claude/rules/` / `~/.claude/statusline.sh` / `~/.codex/AGENTS.md` をキットへの symlink にし、`settings.json` / `config.toml` は無ければ初期値をコピーする。続けてキットのローカルパスを marketplace として登録し `dcc@dark-claude-code` を install する。**ローカルパス由来の plugin は in-place で読み込まれる**ので、キットを編集すれば次のセッション（または `/reload-plugins`）で反映される。
+`link-host` は `~/.claude/CLAUDE.md` / `~/.claude/rules/` / `~/.claude/statusline.sh` / `~/.codex/AGENTS.md` をキットへの symlink にし、`settings.json` / `config.toml` は無ければ初期値をコピーする。続けてキットのローカルパスを marketplace として登録し `dcc@dark-claude-code` を install する。**ローカルパス由来でも、読み込まれるのは install / update した時点のコピー**（`~/.claude/plugins/cache/` 配下。版は commit の SHA）なので、キットの command / skill / agent を変えたら `dcc sync` を実行し、セッションを起動し直す（起動中のセッションは `/reload-plugins`）。`rules/` とグローバル `CLAUDE.md` は symlink なので、保存した時点で次のセッションから効く。
 
 plugin は user scope に入るので、**各プロジェクトに置くものは無い**。`cd <project> && claude` で `/dcc:*` と agent / skill が使える。プロジェクト固有の指示は `AGENTS.md` に書く（`CLAUDE.md` は symlink。`dcc init` が作る）。
 
@@ -186,6 +186,7 @@ Bash のコマンドは bash 3.2 の規則（引用符・エスケープ・`;` `
 ## メンテナンス
 
 - `npm test` = `claude plugin validate .` + 構造チェック + hook テスト + eslint / markdownlint。commit 前に通す
+- command / skill / agent を変えたら、commit のあとに `dcc sync` を実行する（`rules/` と `CLAUDE.md` は symlink なので不要）。反映されたかは、`~/.claude/plugins/installed_plugins.json` の `version` が HEAD の SHA と一致するかで確かめる
 - 設定（effort / deny / hook）の変更は 1 つずつ入れ、同じタスク・同じ受け入れ条件で progress ファイルの Review time / Fixes を前後比較してから残す
 - 使用状況は `/skill-doctor`（skill ごとのトークンコストと未使用）と `claude plugin details dcc@dark-claude-code`（常時コスト）で見る
 - 棚卸しは `~/.claude/history.jsonl`（入力履歴、1 年以上残る）と `~/.claude/projects/*/*.jsonl`（直近のセッション記録）で command / Skill / Agent の呼び出し回数を数えて判断する
@@ -195,11 +196,12 @@ Bash のコマンドは bash 3.2 の規則（引用符・エスケープ・`;` `
 
 ## カスタマイズ履歴
 
-### 2026-12 E2E の追従
+### 2026-12 E2E の追従・plugin 更新手順の訂正
 
 - **追従の条件**: E2E スイートがある repo（Playwright などの設定と 1 件以上のテスト）では、利用者の操作の流れを変える変更で、影響する E2E を同じ PR で直す、と `rules/testing.md` に書いた。スイートが無い repo では新設しない。新しいシナリオは、repo のガイドが重要な流れとして挙げるか、利用者が頼んだときだけ足す
 - **デプロイ後にしか走らない E2E**: 失敗確認と実行の対象外にした。`codex-spec` の設計書に「E2E への影響」欄を足し、`codex-delegate` と `codex-auditor` は該当するテストを実行しない。マージ前にデプロイ先で落ちても、テストを旧挙動に合わせて直さない
 - **レビュー**: `code-reviewer` は、E2E が選択に使う role 名・ラベル・testid の改名や削除を検出する
+- **plugin 更新手順の訂正**: ローカルパスの marketplace でも、読み込まれるのは install / update した時点のコピーだった（host の plugin が 10 月の版のまま 2 か月動いていた）。「キットを編集すれば次のセッションで反映される」という説明を直し、変更のたびに `dcc sync` を実行する手順にした
 
 ### 2026-11 長時間タスク向けハーネス強化
 
@@ -212,7 +214,7 @@ Bash のコマンドは bash 3.2 の規則（引用符・エスケープ・`;` `
 ### 2026-10 棚卸し・plugin 化
 
 - **使用ログで棚卸し**: 1 年分の入力履歴（`~/.claude/history.jsonl`）と直近のセッション記録で command / skill / agent の呼び出し回数を数え、実際に使われていた Codex 一式・code-review・pr-helper 以外を削除。command 29 → 6、agent 15 → 4、差分 103 ファイル・約 1 万行減。メモリ系 3 コマンドは組み込みの auto-memory に置換
-- **plugin 化**: `.claude/` へのコピー配布をやめ `dcc@dark-claude-code` として配る。host は `dcc link-host`（ローカルパス marketplace、in-place load）、devcontainer は postCreate が GitHub から install。`npm test` に `claude plugin validate` を追加
+- **plugin 化**: `.claude/` へのコピー配布をやめ `dcc@dark-claude-code` として配る。host は `dcc link-host`（ローカルパス marketplace）、devcontainer は postCreate が GitHub から install。`npm test` に `claude plugin validate` を追加
 - **学習系の回収と廃止**: continuous-learning-v2 が貯めた 341 件の instinct から高信頼の 13 項目（`codex exec` の stdin 閉じ・sandbox での失敗検知・worktree 並列と統合手順・設計書の書き方など）を `codex-delegate` / `codex-spec` / `tdd-workflow` skill に書き戻し、observer と hook を廃止。observer の失敗率と未回収が理由
 - **設定の現代化**: agent を `model: inherit` にしてモデル固定を外し、rules からモデル tier 指定を削除。`/dcc:plan` は組み込みの Plan agent を使う。rules とグローバル `CLAUDE.md` を `dcc:` 前提に書き直し、`bin/dcc` の pipefail / grep 境界の不具合を修正
 
