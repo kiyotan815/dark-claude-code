@@ -1,6 +1,6 @@
 ---
 name: tdd-workflow
-description: Use when writing new features, fixing bugs, or refactoring. Enforces RED-GREEN-REFACTOR with 80%+ coverage across unit, integration, and E2E tests.
+description: Use when writing new features, fixing bugs, or refactoring. Enforces RED-GREEN-REFACTOR with 80%+ coverage across unit, integration, and (where the repo has a suite) E2E tests.
 ---
 
 # TDD Workflow
@@ -21,11 +21,14 @@ Workflow contract for all code changes. Core rules live in `rules/testing.md` an
 - **80% minimum** across branches, functions, lines, statements — enforce via the test runner's threshold config. See `rules/testing.md`.
 - Coverage is a floor, not a goal: test behavior, not lines.
 
-## Three Test Types (all required)
+## Three Test Types (unit and integration always; E2E where the repo has a suite)
 
 - **Unit** — individual functions, component logic, pure logic. Fast (<50ms each); colocated next to source files (`Button.test.tsx`).
 - **Integration** — API endpoints, DB operations, service interactions; colocated with routes/services (`route.test.ts`).
-- **E2E** (Playwright) — critical user flows only; live in `e2e/`. Semantic selectors (`data-testid`, role/text), never CSS classes.
+- **E2E** (Playwright) — critical user flows only, and only in repos that have a suite (a Playwright or equivalent config with at least one test file under its test directory, usually `e2e/`). Semantic selectors (`data-testid`, role/text), never CSS classes.
+  - Follow the repo's E2E guide (e.g. `docs/e2e.md`) where one exists.
+  - A change to a user-visible flow updates the affected E2E tests in the same PR.
+  - When the suite only runs against a deployed environment, the RED step does not apply to the E2E tests and they cannot be seen passing before merge (unit and integration tests still go RED first). Do not merge or deploy to get a result. Run the suite against a deployed environment only as the repo's guide allows (no guide: ask first); a pre-merge failure there reflects the old deployment, so do not change the test to make it pass. State in the PR which E2E tests are unverified until the post-merge run.
 
 ## Rules
 
