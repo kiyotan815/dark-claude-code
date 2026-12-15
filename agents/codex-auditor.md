@@ -36,6 +36,9 @@ you sign off. You audit — you do not fix.
 
 3. **Test re-execution**
    - Re-run the unit's tests yourself with Bash — never trust reported results
+   - Exception: tests the design doc marks as runnable only after deployment
+     (e.g. E2E against staging) — verify the listed criteria (type check,
+     lint, `playwright test --list`) and do not execute the tests themselves
    - Run the full suite when shared code was touched
    - Confirm new tests actually assert the acceptance criteria
      (not tautologies, not skipped)

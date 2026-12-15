@@ -13,7 +13,7 @@
 #                     # 旧 init 済みのプロジェクトで再実行すると移行する（.claude/ のキット由来コピーを
 #                     # 確認の上で削除、postCreate.sh を新版へ）。-y で確認を省略
 #   dcc link-host     # host の ~/.claude / ~/.codex をキット参照にし、plugin を登録・install（コンテナ不要運用）
-#   dcc sync          # marketplace / plugin を更新（GitHub 経由で install した環境向け）
+#   dcc sync          # marketplace / plugin を更新（キットの command / skill / agent を変えたら host でも実行）
 #   dcc kit [args]    # キット repo で claude を起動 (改善・PR 作成用)
 #   dcc <claude args> # 上記以外の引数はそのまま claude へ (例: dcc --continue)
 #
@@ -243,8 +243,8 @@ cmd_init() {
   log "展開完了。skill / agent / command は plugin ($PLUGIN) が供給します（host: dcc link-host、コンテナ: postCreate が install）"
 }
 
-# plugin の登録と install（冪等）。host ではキットのローカルパスを marketplace として登録するので、
-# キットを編集した内容がそのまま次のセッションに反映される（in-place load）
+# plugin の登録と install（冪等）。host ではキットのローカルパスを marketplace として登録する。
+# 読み込まれるのは install / update した時点のコピーなので、キットを編集したら dcc sync が要る
 # 注意: 出力は先に変数へ取る（pipefail 下で grep -q が先に閉じると SIGPIPE で偽になる）
 register_plugin() {
   need_claude

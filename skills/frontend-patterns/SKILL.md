@@ -7,7 +7,6 @@ description: Use when building React/Next.js components, hooks, or client data f
 
 Standard React knowledge (composition, hooks, memoization, a11y, error
 boundaries) is assumed — this file only records team choices and thresholds.
-The `useDebounce` reference implementation lives in rules/patterns.md.
 
 ## Library Choices
 

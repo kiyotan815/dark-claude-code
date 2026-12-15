@@ -46,6 +46,7 @@ If a change touches input handling, authentication/authorization, API endpoints,
 - console.log statements
 - Mutation patterns
 - Missing tests for new code
+- Broken E2E selector (repos with an E2E suite: a Playwright or equivalent config with at least one test file): the diff renames or removes a role name, label, or test id that a test under the config's test directory (usually `e2e/`) selects on, and that test is not updated. Grep that directory for each removed identifier and cite both lines as Evidence
 
 ## Performance (MEDIUM)
 
@@ -66,6 +67,7 @@ If a change touches input handling, authentication/authorization, API endpoints,
 - Poor variable naming (x, tmp, data)
 - Magic numbers without explanation
 - Inconsistent formatting
+- E2E drift (repos with an E2E suite, as defined above): the diff changes a user-visible flow without touching the E2E tests, and no broken selector can be shown. Report as `unresolved` and name the scenario that would settle it. Skip when no E2E test references the changed route or page
 
 ## Review Output Format
 

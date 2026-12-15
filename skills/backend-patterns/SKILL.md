@@ -5,8 +5,7 @@ description: Use when writing Node/Express/Next.js API routes, data access, or a
 
 # Backend Patterns (Team-Specific)
 
-General REST/layering knowledge is assumed. `ApiResponse<T>` and the
-Repository interface live in rules/patterns.md — use them as-is.
+General REST/layering knowledge is assumed. `ApiResponse<T>` lives in rules/patterns.md — use it as-is.
 
 ## Architecture
 

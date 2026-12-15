@@ -22,11 +22,6 @@
   subagents or a Workflow so intermediate output stays out of the main
   context.
 
-## Deep Reasoning
-
-For complex tasks: enter Plan Mode, write the plan, and run critique rounds
-with split role sub-agents before implementing.
-
 ## Build Troubleshooting
 
 If build fails: read the error output, fix one error at a time, and verify

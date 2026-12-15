@@ -1,18 +1,5 @@
 # Agent Orchestration
 
-## Available Agents
-
-Shipped by the `dcc@dark-claude-code` plugin, so their names carry the `dcc:`
-prefix. Built-in agents (`Explore`, `Plan`, `general-purpose`) already cover
-search and planning; the kit only adds review gates.
-
-| Agent | Purpose | When to Use |
-|-------|---------|-------------|
-| dcc:code-reviewer | Code review | After writing or modifying code |
-| dcc:security-reviewer | Security analysis | Code touching auth, input, secrets, endpoints; before commits |
-| dcc:spec-reviewer | Codex delegation spec review | /dcc:codex-flow design gate, before delegating |
-| dcc:codex-auditor | Audit of Codex deliverables | After /dcc:codex-impl, before commit |
-
 ## Immediate Agent Usage
 
 No user prompt needed:
@@ -29,8 +16,9 @@ the Workflow tool when the user has opted in (`ultracode` / "use a workflow").
 
 ## Multi-Perspective Analysis
 
-For complex problems, use split role sub-agents (general-purpose with
-distinct briefs):
+For complex tasks, enter Plan Mode, write the plan, and run critique rounds
+with split role sub-agents (general-purpose with distinct briefs) before
+implementing:
 - Factual reviewer
 - Senior engineer
 - Security expert
