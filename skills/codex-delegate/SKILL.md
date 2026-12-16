@@ -50,7 +50,7 @@ codex exec -s workspace-write -C <作業ディレクトリ> -o "$S/u1-last.md" \
    - ファイル内の変更可能部分（例: 「`route.ts` の DELETE handler のみ」）
    - 型エラーの責任範囲（他ユニット起因は無視してよい）
    - 他ユニットのテストが未変更のまま落ちても無視する
-   - `git commit` / `git push` はしない（commit は Claude が行う）
+   - `git commit` / `git push` / PR 作成 / マージ / 課題やタスクの更新はしない（Claude が行う）
 4. **TDD 厳守を冒頭に明記** — 「テスト追加 → 失敗確認 → 実装。実装中はテストを変更しない」。プロジェクト方針は `AGENTS.md` が伝えるので原則繰り返さないが、**TDD と境界だけは毎回書く**。設計書の「E2E への影響」が「デプロイ後のみ」とした E2E テストは、失敗確認と実行の対象外だと書く。設計書なしで委譲するときは、E2E がデプロイ後にしか実行できないかを先に確かめ、そうなら同じ一文を書く
 5. 巨大タスクを1回で丸投げしない — 独立した単位に分割する
 
@@ -71,13 +71,13 @@ sleep 3   # 同時初期化の資源競合を避けるため 2〜3 秒ずらし�
 codex exec -s workspace-write -C ../<proj>-u2 -o "$S/u2-last.md" "$(cat "$S/u2-prompt.md")" < /dev/null > "$S/u2.log" 2>&1 &
 ```
 
-**統合はユーザーの確認を得てから、監査 OK のユニットから 1 本ずつ**（codex-flow 手順 7 / codex-impl の注意）:
+**統合は、監査 OK のユニットから 1 本ずつ**（全ユニットが APPROVE なら確認を待たない。FIX REQUIRED や Open issues が残るなら統合せずに報告する。codex-flow 手順 7 / codex-impl の注意）:
 
 1. Claude が worktree 内で commit する（監査 APPROVE 後に済ませていればそのまま）
 2. `git merge --no-ff codex/uN`
 3. `git worktree remove ../<proj>-uN` と `git branch -d codex/uN`
 
-全ユニットのマージ後、依存追加があれば install、コード生成（`prisma generate` 等）を再実行し、統合ブランチでフルテスト・tsc・lint を回す。落ちたら直し、その修正の commit も結果を示して確認を得てから行う。
+全ユニットのマージ後、依存追加があれば install、コード生成（`prisma generate` 等）を再実行し、統合ブランチでフルテスト・tsc・lint を回す。落ちたら直し、その修正は dcc:code-reviewer に通してから commit して、内容を報告に書く。
 
 ## 進捗ファイル（セッションをまたぐ引き継ぎ）
 
@@ -131,7 +131,7 @@ U3 を auditor の再委譲プロンプトで再委譲する
    - `codex exec resume --last` は限定的に使う。**worktree 委譲では使用禁止** — resume は元セッションの `-C <dir>` を引き継がず**シェルの cwd で実行される**ため、メインの作業ツリーに別実装を書き込んで汚染する（codex-cli 0.144.2 で確認）。また並列委譲中は `--last` がどのセッションを指すか不定
    - 汚染してしまった場合の復旧: `git checkout -- <誤変更ファイル>` + 未追跡の誤生成物を削除（正は worktree 側にある前提で消してよいか diff 確認してから）
 4. 2〜3 回の再委譲で収束しなければ、Claude が直接引き取って修正する
-5. OK になったら Claude が commit する（Codex にはさせない）。worktree 委譲ではユニット branch（`codex/uN`）上の commit は監査 APPROVE 後に行ってよい。作業ブランチへの merge と、worktree を使わない委譲の commit はユーザーの確認を得てから行う
+5. OK になったら Claude が commit する（Codex にはさせない）。worktree 委譲ではユニット branch（`codex/uN`）上の commit は監査 APPROVE 後に行ってよい。作業ブランチへの merge と、worktree を使わない委譲の commit は、全ユニットが監査 APPROVE なら確認を待たずに行う。push と PR 作成は、統合ブランチのフルテスト・tsc・lint が通ってから進める。FIX REQUIRED や Open issues が残る場合は commit せずに報告する
 
 委譲中にユーザーの要件変更が入ったら、**先に設計書を更新**（日付付きのユーザー発言・変更理由・影響）し、再委譲プロンプトでは「設計書の◯◯節の更新済み記述に従う」と節を指定する。
 
