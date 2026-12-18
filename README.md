@@ -137,7 +137,7 @@ plugin 名が `dcc` なので、command は `/dcc:<name>`、agent / skill は `d
 |---|---|
 | `.claude-plugin/` | `plugin.json`（plugin 名 `dcc`）と `marketplace.json`（marketplace 名 `dark-claude-code`、source はこのリポジトリのルート） |
 | `commands/` `agents/` `skills/` | plugin の中身（上記） |
-| `hooks/` | opt-in の hook スクリプト（`check-sensitive-paths.sh` と、それが読み込む `check-sensitive-paths-bash.sh`）。plugin としては常時有効にしない |
+| `hooks/` | opt-in の hook スクリプト（`check-sensitive-paths.sh` と、それが読み込む `check-sensitive-paths-bash.sh`、Slack へ知らせる `notify-slack.sh`）。plugin としては常時有効にしない |
 | `rules/` | 共通ルール。plugin には含めず `~/.claude/rules/` へ symlink / コピー |
 | `claude-global/` | グローバル設定（`CLAUDE.md` / `settings.json` / `statusline.sh` → `~/.claude/`） |
 | `codex-global/` | Codex CLI グローバル設定（`config.toml` / `AGENTS.md` → `~/.codex/`）。`AGENTS.md` は `claude-global/CLAUDE.md` への symlink |
@@ -179,6 +179,50 @@ plugin 名が `dcc` なので、command は `/dcc:<name>`、agent / skill は `d
 
 Bash のコマンドは bash 3.2 の規則（引用符・エスケープ・`;` `|` `&`・リダイレクト・ヒアドキュメント・ヒアストリング・`$(...)`・バッククォート・`sh -c`・`eval`）で単純コマンドと語に分けてから見る。git は許可リスト方式で、知らないサブコマンド（`send-email` など。利用者の alias は展開して見る）、許可リストに無いグローバルオプション・push のオプション（`--rep=` のような省略形や `-uo` のような束ね書きを含む）、許可リストに無い設定キーへの `-c` / `--config-env` / `git config` での書き込み（remote・url・branch・alias・include・`core.pager` など）、許可リストに無い `GIT_*` 環境変数、`HOME` / `XDG_CONFIG_HOME` の差し替えを拒否する。あわせて、origin 以外への push、`remote add` / `set-url` / `rename`、URL からの clone / fetch / pull / submodule add も拒否し、`rebase -x`・`submodule foreach`・`GIT_PAGER` などに渡すコマンド文字列も同じ規則で見る。`.git`・`.git/config`・`.git/hooks`・`.claude/hooks`・`.claude/settings*.json` は Bash からの参照と file ツールでの書き込みを拒否する（大文字小文字・`//`・`/./` の違いも同一視）。絶対パスは先頭の要素が実在するもの（`/etc/...`、`/usr/bin/env` など）だけを拒否し、`grep '/api/'` のような正規表現の語は通す。実在するパスや symlink のディレクトリの下のパスは、symlink をたどった先も見る。64 KB を超えるコマンドは調べずに拒否する。この hook は補助の検知であって防御の本体ではない。何も評価しないので、次は防げない: 実行時にしか決まらない値（変数・コマンドの出力・glob・`xargs` の入力。`bash -c "$(cat <<'EOF' ... EOF)"` のように出力をコマンドにする形も含む）とスクリプト経由の操作、実際のシェル（Claude Code の Bash ツールは利用者のシェルで動き、多くは zsh）が bash 3.2 と違って読む構文（zsh 固有の展開、`$(...)` の中の `case` のパターン、計算式の中の `<<`、改行をまたいでシェルに渡すヒアドキュメント）、別の場所に書いた git ディレクトリの origin への push（`git -C <dir> push origin`。origin という名前を信用しているため）、curl などによる一般的な外部送信。これらを止めるのは deny と sandbox（ネットワーク制限を含む）なので、この hook を入れるプロジェクトでも `/sandbox` を有効にする。判定中に bash がクラッシュしたときは、素通しにせず exit 2 で拒否する。誤検知として、macOS はパスの大文字小文字を区別しないので `/users` のような語も拒否される。sandbox 有効時は一時ファイルを `/tmp` ではなく `$TMPDIR`（`/tmp/claude-*`）に置く（sandbox 無効時の `$TMPDIR` は `/var/folders/...` なので拒否される）。
 
+### 席を外しているときの通知（`hooks/notify-slack.sh`）
+
+Claude が確認待ち（権限の確認が約 6 秒待たされた）か入力待ち（応答が終わって約 60 秒、入力が無い）になったとき、Slack の webhook へ 1 行で知らせる。スマホへのプッシュ通知は Remote Control かクラウドのセッションが要るので、どちらも使えない環境向けの代わり。
+
+- 送る内容: 作業ディレクトリの名前、状態（確認待ち / 入力待ち）、通知の文面の先頭 200 文字。応答の本文は送らない。`&` `<` `>` は置き換えるので、文面が Slack のメンションやリンクとして解釈されることはない
+- 送らない場合: 設定ファイルが無い、subagent の通知、ほかの種類の通知、URL が `https://hooks.slack.com/` に英数字と `/` `_` `-` が続く形でない（`?` や `%` を含む URL も送らない）
+- 送信に失敗しても Claude は止まらない（理由を stderr に出して exit 0）
+- `jq` と `curl` が要る
+
+使うには:
+
+1. Slack で自分宛ての webhook を作る（Incoming Webhook、またはワークフロービルダーの webhook トリガーで `text` 変数を受けて自分に送る）。作業ディレクトリの名前が Slack に残るので、送り先は自分宛ての DM か非公開チャンネルにする
+2. URL をクリップボードにコピーしてから、下のコマンドで設定ファイルに置く。URL は secret なので repo に入れず、コマンドにも書かない（shell の履歴に残る）。`XDG_CONFIG_HOME` を設定している場合の置き場所は `$XDG_CONFIG_HOME/cc-notify/slack-webhook-url`
+
+   ```bash
+   mkdir -p -m 700 ~/.config/cc-notify && (umask 077; pbpaste > ~/.config/cc-notify/slack-webhook-url)
+   ```
+
+3. `~/.claude/settings.json` の `hooks.Notification` に足す（パスはキットの場所に合わせる）
+
+```json
+{
+  "hooks": {
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "h=\"$HOME/dark-claude-code/hooks/notify-slack.sh\"; [ -x \"$h\" ] && \"$h\"; exit 0",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+確かめるには、次を実行して Slack に `[test] 入力待ち: テスト` が届くかを見る。
+
+```bash
+echo '{"hook_event_name":"Notification","notification_type":"idle_prompt","message":"テスト","cwd":"/tmp/test"}' | ~/dark-claude-code/hooks/notify-slack.sh
+```
+
 ## MCP 注意点
 
 `mcp-configs/mcp-servers.json` は API トークンが必要な MCP（GitHub, Supabase, Vercel など）を含む。プロジェクトで使うときは不要なものを `disabledMcpServers` で無効化し、必要なトークンだけ環境変数で供給する。全 MCP 有効化はコンテキストを圧迫する。
@@ -193,6 +237,7 @@ Bash のコマンドは bash 3.2 の規則（引用符・エスケープ・`;` `
 - 定期実行したいものは routine（`/schedule`）へ。例: `/dcc:vuln-fix --report` を週 1 で回す
 - 不要だと感じた command / skill / agent は遠慮なく削除（git 履歴に残る）。大きな変更は branch で試してから main に merge
 - upstream を見たいときは `everything-claude-code/`（gitignore 済）を clone する
+- deny 導入後の確認（`docs/harness-hardening-spec.md` の「統合後の確認」、2026-12-18）: deny 8 件が `~/.claude/settings.json` に入り、`cp .env` を含むコマンドが拒否されること、4 agent の frontmatter が `effort: high` であることを確認した。`claude doctor`、`/permissions` と `/agents` の表示、progress ファイルからの再開は未確認。sandbox を有効にしたセッションで、`.env` を読むテストを Claude 側で実行できるかも未確認
 
 ## カスタマイズ履歴
 
@@ -203,6 +248,8 @@ Bash のコマンドは bash 3.2 の規則（引用符・エスケープ・`;` `
 - **レビュー**: `code-reviewer` は、E2E が選択に使う role 名・ラベル・testid の改名や削除を検出する
 - **plugin 更新手順の訂正**: ローカルパスの marketplace でも、読み込まれるのは install / update した時点のコピーだった（host の plugin が 10 月の版のまま 2 か月動いていた）。「キットを編集すれば次のセッションで反映される」という説明を直し、変更のたびに `dcc sync` を実行する手順にした
 - **自律的に進める範囲**: 3 か月分のセッション記録を数えると、1 回の入力で Claude が動く時間は中央値 65 秒、「進めてよいですか」への返事の 65% が「はい」だけだった。グローバル `CLAUDE.md` に、推奨案があれば確認せず進めること、止まって確認する場合（本番への反映、共有環境の DB・secret の直接変更、他人に届く送信、他者が所有する repo への push、費用、範囲外の見た目の変更、解釈が割れる要件、元に戻せない操作）、完了の定義（テスト → レビュー → commit → push → PR → タスクの更新）を書いた。staging へのマージは、プロジェクトの指示に記載がある repo に限って Claude が行う。あわせて、`pr-helper` の push 前の確認と、`codex-flow` / `codex-impl` / `codex-delegate` の commit 前の確認を外し、人が見る場所を設計書ゲートと PR にした（`/dcc:plan` と `/dcc:vuln-fix` の確認は残している）
+- **codex-delegate の `.env`**: worktree の準備で `cp .env` を実行していたが、deny（`Read(**/.env)`）がそのコマンドを丸ごと拒否することを確認した。Claude は `.env` をコピーしない形に変えた。テストが `.env` を必要とするユニットは worktree に出さず、メインの作業ツリーで 1 つずつ委譲する
+- **席を外しているときの通知**: opt-in の `hooks/notify-slack.sh` を追加した。確認待ちと入力待ちを Slack の webhook へ知らせる。スマホへのプッシュ通知は Remote Control かクラウドのセッションが要るので、どちらも使えない環境で、止まったセッションに気づくためのもの。手順は「hook」節
 
 ### 2026-11 長時間タスク向けハーネス強化
 
