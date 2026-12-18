@@ -64,12 +64,16 @@ git worktree add ../<proj>-u1 -b codex/u1
 git worktree add ../<proj>-u2 -b codex/u2
 for w in ../<proj>-u1 ../<proj>-u2; do
   ln -s "$PWD/node_modules" "$w/node_modules"   # install を繰り返さない
-  cp .env "$w/" 2>/dev/null || true
-done
+done   # .env はコピーしない（下の注記）
 codex exec -s workspace-write -C ../<proj>-u1 -o "$S/u1-last.md" "$(cat "$S/u1-prompt.md")" < /dev/null > "$S/u1.log" 2>&1 &
 sleep 3   # 同時初期化の資源競合を避けるため 2〜3 秒ずらして起動する
 codex exec -s workspace-write -C ../<proj>-u2 -o "$S/u2-last.md" "$(cat "$S/u2-prompt.md")" < /dev/null > "$S/u2.log" 2>&1 &
 ```
+
+`.env` は Claude からコピーしない。キットの `permissions.deny`（`Read(**/.env)`）が、`cp .env` を含むコマンドを丸ごと拒否する（2026-12 に確認）。symlink などで代わりに持ち込むこともしない。そのため worktree には `.env` が無い。受け入れ条件のテストが `.env` を必要とするかで、ユニットごとに分ける:
+
+- 必要としない: worktree で並列に委譲する
+- 必要とする: worktree に出さず、`.env` があるメインの作業ツリーで 1 つずつ委譲する（「委譲の基本形」の `-C` にメインの作業ツリーを渡す）。worktree のユニットとは同時に走らせない。worktree のユニットをすべて統合したあと、未 commit の変更が無い状態で行う。worktree のユニットが依存していて先に要る場合は、監査 APPROVE 後に commit してから `git worktree add` する。並列にしたいと利用者が言った場合だけ、利用者が自分の端末で `.env` を各 worktree へコピーする。その場合、Claude は worktree を作ったところで止まり、コピー完了の返事を受けてから `codex exec` を起動する
 
 **統合は、監査 OK のユニットから 1 本ずつ**（全ユニットが APPROVE なら確認を待たない。FIX REQUIRED や Open issues が残るなら統合せずに報告する。codex-flow 手順 7 / codex-impl の注意）:
 
@@ -116,7 +120,7 @@ U3 を auditor の再委譲プロンプトで再委譲する
 4. 各 merge の後（Completed に merge commit）
 5. commit 前（Open issues を確定し、報告の材料にする）
 
-- 再開時は Outputs の scratchpad パスが消えている前提で、worktree と branch の実状態（`git worktree list`、`git log codex/uN`）を正とする
+- 再開時は Outputs の scratchpad パスが消えている前提で、worktree と branch の実状態（`git worktree list`、`git log codex/uN`）を正とする。メインの作業ツリーで委譲したユニットは `git status` と `git diff` を正とする
 - 作成時に `*.progress.md` を `"$(git rev-parse --git-common-dir)/info/exclude"` へ追記し（既にあれば足さない）、`git add -A` で巻き込まないようにする
 - 鍵・トークン・`.env` の値を書かない。セキュリティ所見は file:line と重大度だけにする
 - progress ファイルは作業ツリーにだけ置き、commit しない。最終 commit の前に Review time / Fixes を設計書の変更履歴へ移し（前後比較の記録を残すため）、その後に削除する
@@ -125,7 +129,7 @@ U3 を auditor の再委譲プロンプトで再委譲する
 
 0. **自己申告を集約してから始める** — 全ユニットの `-last.md` を順に読み、変更ファイル・テスト結果・残課題をまとめる。自己申告は「どこを見るか」の索引としてだけ使う
 1. **Codex の自己申告を信じない** — `git diff --stat` で範囲を確かめてから、全文 diff を自分で読む
-2. **テストを自分で実行する** — 受け入れ条件のコマンドを Claude 側で再実行する。`listen EPERM` など sandbox の IPC 制約で落ちた場合はコード失敗として扱わず、同じテスト集合を等価な直接実行（例: `node --import tsx --test '<glob>'`）で確認し、その旨を報告に書く。package.json やテスト設定は変更しない
+2. **テストを自分で実行する** — 受け入れ条件のコマンドを Claude 側で再実行する。`listen EPERM` など sandbox の IPC 制約で落ちた場合はコード失敗として扱わず、同じテスト集合を等価な直接実行（例: `node --import tsx --test '<glob>'`）で確認し、その旨を報告に書く。`.env` を読めずに落ちた場合もコード失敗として扱わず、再委譲せずに報告する。package.json やテスト設定は変更しない
 3. NG の場合は修正を再委譲:
    - 基本は新規 `codex exec`（前セッションの成果と修正指摘をプロンプトに含める）
    - `codex exec resume --last` は限定的に使う。**worktree 委譲では使用禁止** — resume は元セッションの `-C <dir>` を引き継がず**シェルの cwd で実行される**ため、メインの作業ツリーに別実装を書き込んで汚染する（codex-cli 0.144.2 で確認）。また並列委譲中は `--last` がどのセッションを指すか不定

@@ -193,6 +193,7 @@ Bash のコマンドは bash 3.2 の規則（引用符・エスケープ・`;` `
 - 定期実行したいものは routine（`/schedule`）へ。例: `/dcc:vuln-fix --report` を週 1 で回す
 - 不要だと感じた command / skill / agent は遠慮なく削除（git 履歴に残る）。大きな変更は branch で試してから main に merge
 - upstream を見たいときは `everything-claude-code/`（gitignore 済）を clone する
+- deny 導入後の確認（`docs/harness-hardening-spec.md` の「統合後の確認」、2026-12-18）: deny 8 件が `~/.claude/settings.json` に入り、`cp .env` を含むコマンドが拒否されること、4 agent の frontmatter が `effort: high` であることを確認した。`claude doctor`、`/permissions` と `/agents` の表示、progress ファイルからの再開は未確認。sandbox を有効にしたセッションで、`.env` を読むテストを Claude 側で実行できるかも未確認
 
 ## カスタマイズ履歴
 
@@ -203,6 +204,7 @@ Bash のコマンドは bash 3.2 の規則（引用符・エスケープ・`;` `
 - **レビュー**: `code-reviewer` は、E2E が選択に使う role 名・ラベル・testid の改名や削除を検出する
 - **plugin 更新手順の訂正**: ローカルパスの marketplace でも、読み込まれるのは install / update した時点のコピーだった（host の plugin が 10 月の版のまま 2 か月動いていた）。「キットを編集すれば次のセッションで反映される」という説明を直し、変更のたびに `dcc sync` を実行する手順にした
 - **自律的に進める範囲**: 3 か月分のセッション記録を数えると、1 回の入力で Claude が動く時間は中央値 65 秒、「進めてよいですか」への返事の 65% が「はい」だけだった。グローバル `CLAUDE.md` に、推奨案があれば確認せず進めること、止まって確認する場合（本番への反映、共有環境の DB・secret の直接変更、他人に届く送信、他者が所有する repo への push、費用、範囲外の見た目の変更、解釈が割れる要件、元に戻せない操作）、完了の定義（テスト → レビュー → commit → push → PR → タスクの更新）を書いた。staging へのマージは、プロジェクトの指示に記載がある repo に限って Claude が行う。あわせて、`pr-helper` の push 前の確認と、`codex-flow` / `codex-impl` / `codex-delegate` の commit 前の確認を外し、人が見る場所を設計書ゲートと PR にした（`/dcc:plan` と `/dcc:vuln-fix` の確認は残している）
+- **codex-delegate の `.env`**: worktree の準備で `cp .env` を実行していたが、deny（`Read(**/.env)`）がそのコマンドを丸ごと拒否することを確認した。Claude は `.env` をコピーしない形に変えた。テストが `.env` を必要とするユニットは worktree に出さず、メインの作業ツリーで 1 つずつ委譲する
 
 ### 2026-11 長時間タスク向けハーネス強化
 
